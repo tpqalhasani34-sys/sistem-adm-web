@@ -3073,6 +3073,27 @@
       }
     }
 
+    // Salin aturan @media print kartu agar PDF memakai gaya yang sama dengan cetak
+    function buildPdfCardCss() {
+      let css = "";
+      Array.from(document.styleSheets).forEach((sheet) => {
+        let rules;
+        try { rules = sheet.cssRules; } catch (e) { return; }
+        Array.from(rules).forEach((rule) => {
+          if (!rule.media || !rule.media.mediaText.includes("print")) return;
+          Array.from(rule.cssRules).forEach((r) => {
+            if (!r.selectorText || !/\.(sc-|syahriah-card)/.test(r.selectorText)) return;
+            const selector = r.selectorText.split(",").map((x) => "#pdf-stage " + x.trim()).join(", ");
+            css += `${selector} { ${r.style.cssText} }\n`;
+          });
+        });
+      });
+      // Penyesuaian untuk keterbatasan html2canvas (letter-spacing & line-clamp)
+      css += "#pdf-stage * { letter-spacing: normal !important; font-variant-numeric: normal !important; }\n";
+      css += "#pdf-stage .sc-nama { display: block !important; max-height: 2.3em; }\n";
+      return css;
+    }
+
     async function downloadSelectedCardsPdf() {
       const checkedList = getFilteredBarcodeList().filter((s) => selectedCardIds.has(s.id));
       if (!checkedList.length) {
@@ -3093,8 +3114,12 @@
       }
 
       const stage = document.createElement("div");
+      stage.id = "pdf-stage";
       stage.style.cssText =
-        "position:fixed;left:-10000px;top:0;width:85.6mm;height:54mm;background:#fdfcf7;pointer-events:none;z-index:-1;";
+        "position:fixed;left:-10000px;top:0;width:85.6mm;height:54mm;pointer-events:none;z-index:-1;";
+      const pdfStyle = document.createElement("style");
+      pdfStyle.textContent = buildPdfCardCss();
+      document.head.appendChild(pdfStyle);
       document.body.appendChild(stage);
 
       try {
@@ -3120,54 +3145,24 @@
           }
 
           const clone = srcCard.cloneNode(true);
-          clone.style.cssText =
-            "width:85.6mm;height:54mm;aspect-ratio:auto;box-sizing:border-box;box-shadow:none;border-radius:3mm;border:0.3mm solid #14532d;background:#fdfcf7;opacity:1;filter:none;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;";
 
-          const cHeader = clone.querySelector(".sc-header");
-          if (cHeader) cHeader.style.cssText = "height:10mm;box-sizing:border-box;padding:0 3.5mm;gap:2.5mm;border-bottom:0.6mm solid #d4a017;display:flex;align-items:center;flex-shrink:0;";
-          const cLogo = clone.querySelector(".sc-logo");
-          if (cLogo) cLogo.style.cssText = "width:7.4mm;height:7.4mm;padding:0.3mm;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;";
-          const cH4 = clone.querySelector(".sc-title-wrap h4");
-          if (cH4) cH4.style.cssText = "font-size:9.5pt;line-height:1.15;color:#fff;font-weight:800;margin:0;";
-          const cSpan = clone.querySelector(".sc-title-wrap span");
-          if (cSpan) cSpan.style.cssText = "font-size:7pt;line-height:1.1;color:#facc15;font-weight:700;";
-
-          const cBody = clone.querySelector(".sc-body");
-          if (cBody) cBody.style.cssText = "position:relative;display:grid;grid-template-columns:29mm 1fr;gap:2.5mm;padding:1.5mm 3.5mm 1mm;align-items:center;flex:1;min-height:0;overflow:hidden;";
-          const cLeft = clone.querySelector(".sc-left");
-          if (cLeft) cLeft.style.cssText = "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.8mm;z-index:1;";
-          const cQrFrame = clone.querySelector(".sc-qr-frame");
-          if (cQrFrame) {
-            cQrFrame.style.cssText = "width:27mm;height:27mm;box-sizing:border-box;padding:1mm;border:0.35mm solid #14532d;border-radius:2mm;background:#ffffff;display:flex;align-items:center;justify-content:center;";
-            cQrFrame.querySelectorAll("img, canvas").forEach((m) => {
-              m.style.cssText = "width:100%;height:100%;display:block;image-rendering:pixelated;";
+          // QR dibuat ulang beresolusi tinggi: cukup satu gambar, tajam saat dicetak
+          const qrFrame = clone.querySelector(".sc-qr-frame");
+          if (qrFrame) {
+            const tmp = document.createElement("div");
+            new QRCode(tmp, {
+              text: String(s.nis || s.id),
+              width: 600,
+              height: 600,
+              colorDark: "#000000",
+              colorLight: "#ffffff",
+              correctLevel: QRCode.CorrectLevel.M
             });
+            const img = document.createElement("img");
+            img.src = tmp.querySelector("canvas").toDataURL("image/png");
+            qrFrame.replaceChildren(img);
+            await img.decode();
           }
-          const cCap = clone.querySelector(".sc-scan-caption");
-          if (cCap) cCap.style.cssText = "font-size:5.6pt;letter-spacing:0.02em;white-space:nowrap;margin:0.8mm 0 0;color:#14532d;font-weight:800;line-height:1.15;";
-
-          const cLbls = clone.querySelectorAll(".sc-lbl");
-          cLbls.forEach((l) => { l.style.fontSize = "5.6pt"; });
-          const cNama = clone.querySelector(".sc-nama");
-          if (cNama) {
-            const isLong = (s.nama || "").length > 22;
-            const isMed = (s.nama || "").length > 16;
-            cNama.style.cssText = `font-size:${isLong ? "9pt" : isMed ? "10.5pt" : "12pt"};line-height:1.12;color:#14532d;font-weight:800;text-transform:uppercase;white-space:normal;overflow:hidden;`;
-          }
-          const cMeta = clone.querySelector(".sc-meta-grid");
-          if (cMeta) cMeta.style.cssText = "display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:2mm;margin-top:1.5mm;";
-          const cVals = clone.querySelectorAll(".sc-val");
-          cVals.forEach((v) => { v.style.fontSize = "9pt"; v.style.lineHeight = "1.15"; });
-
-          const cBarFrame = clone.querySelector(".sc-barcode-frame");
-          if (cBarFrame) {
-            cBarFrame.style.cssText = "height:10mm;width:100%;box-sizing:border-box;padding:0.6mm 1.2mm;margin-top:0;border:0.5mm solid #14532d;border-radius:1.2mm;background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;";
-            const svg = cBarFrame.querySelector("svg");
-            if (svg) svg.style.cssText = "width:100%;height:100%;display:block;";
-          }
-
-          const cFoot = clone.querySelector(".sc-footer");
-          if (cFoot) cFoot.style.cssText = "height:5.2mm;box-sizing:border-box;padding:0 2mm;background:#134e2a;border-top:2px solid #d4a017;display:flex;align-items:center;justify-content:center;color:#fde047;font-size:5.3pt;font-style:italic;white-space:nowrap;flex-shrink:0;";
 
           stage.innerHTML = "";
           stage.appendChild(clone);
@@ -3182,8 +3177,9 @@
           const x = startX + col * (cardW + colGap);
           const y = startY + row * (cardH + rowGap);
 
+          await document.fonts.ready;
           const canvas = await html2canvas(clone, {
-            scale: 2,
+            scale: 4,
             useCORS: true,
             allowTaint: true,
             backgroundColor: "#fdfcf7",
@@ -3203,6 +3199,7 @@
         showAlert("Gagal membuat PDF: " + err.message + ". Anda juga bisa klik Cetak lalu pilih Save as PDF.", true);
       } finally {
         stage.remove();
+        pdfStyle.remove();
         if (btnPdf) {
           btnPdf.disabled = false;
           btnPdf.innerHTML = origHtml;
