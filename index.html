@@ -1168,7 +1168,18 @@
     .dx-ov { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px; }
     .dx-box { background:#fff; color:#111827; border-radius:16px; padding:18px; width:100%; max-width:460px; max-height:88vh; overflow:auto; }
     .dx-box h3 { margin:2px 0 4px; font-size:1.05rem; }
-    .dx-note-btn { display:inline-flex; align-items:center; justify-content:center; gap:4px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:5px 10px; font-size:.78rem; cursor:pointer; color:#111827; line-height:1; }
+    @keyframes dxRankIn { from { opacity:0; transform:translateX(-24px); } to { opacity:1; transform:none; } }
+    @keyframes dxMedal { 0%,100% { transform:translateY(0) scale(1); } 50% { transform:translateY(-3px) scale(1.2); } }
+    @keyframes dxGlow { 0%,100% { background:rgba(250,204,21,0); } 50% { background:rgba(250,204,21,.28); } }
+    @keyframes dxShake { 0%,90%,100% { transform:rotate(0); } 93% { transform:rotate(-14deg); } 96% { transform:rotate(12deg); } }
+    .dx-rank-row { animation:dxRankIn .55s ease both; animation-delay:calc(var(--i) * 110ms); border-radius:8px; }
+    .dx-rank-row:first-child { animation:dxRankIn .55s ease both, dxGlow 2.4s ease-in-out 1s infinite; }
+    .dx-rank-row .dx-rank-no { display:inline-block; animation:dxMedal 2.2s ease-in-out infinite; animation-delay:calc(var(--i) * 250ms); }
+    .dx-trophy { display:inline-block; animation:dxShake 3.5s ease-in-out infinite; }
+    .dx-del-btn { background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:8px; padding:7px 14px; font-size:.82rem; font-weight:700; cursor:pointer; white-space:nowrap; }
+    .dx-del-btn:hover { background:#fecaca; }
+    @media (prefers-reduced-motion: reduce) { .dx-rank-row, .dx-rank-row .dx-rank-no, .dx-trophy { animation:none !important; } }
+    .dx-note-btn { background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:5px 10px; font-size:.78rem; cursor:pointer; color:#111827; }
     .dx-ta { width:100%; min-height:62px; border:1px solid #cbd5e1; border-radius:10px; padding:8px; font:inherit; font-size:.85rem; margin:8px 0; }
     @keyframes tpqBlink { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.25; transform:scale(1.25); } }
     @keyframes tpqPulseRing { 0% { box-shadow:0 0 0 0 rgba(220,38,38,.55); } 70% { box-shadow:0 0 0 9px rgba(220,38,38,0); } 100% { box-shadow:0 0 0 0 rgba(220,38,38,0); } }
@@ -1521,11 +1532,7 @@
         </div>
       </div>
 
-      <div class="card">
-          <div class="dx-head"><div class="card-title" style="margin-bottom:0;">💵 Pembayaran Hari Ini</div><span id="dx-today-total" style="font-weight:800;color:#166534;"></span></div>
-          <div id="dx-today-list"></div>
-        </div>
-
+      <div class="dx-head" style="margin-bottom:0;"><div></div><button type="button" class="dx-wa" id="dx-report-btn" style="border:none;cursor:pointer;background:#14532d;">📄 Laporan Bulanan (PDF)</button></div>
       <div class="card">
         <div class="card-title">Bagan Tren Pembayaran (6 Bulan Terakhir)</div>
         <div class="chart-legend">
@@ -1556,24 +1563,29 @@
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-title">Pembayaran terakhir (periode ini)</div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Nama</th>
-                <th>Nominal</th>
-                <th>Status</th>
-                <th>Waktu</th>
-                <th class="col-aksi-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="tbody-scan-recent"></tbody>
-          </table>
+      <div class="dx-two">
+        <div class="card">
+          <div class="dx-head"><div class="card-title" style="margin-bottom:0;">💵 Pembayaran Hari Ini</div><span id="dx-today-total" style="font-weight:800;color:#166534;"></span></div>
+          <div id="dx-today-list"></div>
+        </div>
+        <div class="card" style="background:linear-gradient(180deg,#fffbeb,#fff);">
+          <div class="card-title"><span class="dx-trophy">🏆</span> Papan Peringkat Tepat Waktu</div>
+          <div style="font-size:.76rem;color:var(--muted);margin:-6px 0 8px;">Jumlah bulan lunas dalam 6 bulan terakhir</div>
+          <div id="dx-rank-list"></div>
         </div>
       </div>
 
+      <div class="card dx-warn" id="dx-belum-card">
+        <div class="dx-head">
+          <div class="dx-title"><span class="dx-blink-dot" id="dx-belum-dot"></span><span id="dx-belum-title">Peringatan: Santri Belum Bayar</span></div>
+          <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><button type="button" class="dx-wa" id="dx-wa-all" style="border:none;cursor:pointer;">Ingatkan semua wali</button><span class="dx-badge" id="dx-belum-badge">0 Santri</span></span>
+        </div>
+        <div class="dx-note" id="dx-belum-note"></div>
+        <div id="dx-belum-list"></div>
+      </div>
+    </section>
+
+    <section id="tab-scan" class="hidden">
       <div class="card">
         <div class="scan-row">
           <div>
@@ -1601,6 +1613,24 @@
           </div>
           <div id="qr-reader-box"></div>
           <div id="camera-status" style="font-size:0.78rem;color:var(--muted);text-align:center;margin-top:6px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Pembayaran terakhir (periode ini)</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nama</th>
+                <th>Nominal</th>
+                <th>Status</th>
+                <th>Waktu</th>
+                <th class="col-aksi-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-scan-recent"></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -2877,32 +2907,47 @@
       if (panel) panel.classList.add("hidden");
     }
 
+    function terbilang(n) {
+      n = Math.floor(Math.abs(Number(n) || 0));
+      const d = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+      if (n < 12) return d[n];
+      if (n < 20) return terbilang(n - 10) + " belas";
+      if (n < 100) return terbilang(Math.floor(n / 10)) + " puluh" + (n % 10 ? " " + terbilang(n % 10) : "");
+      if (n < 200) return "seratus" + (n > 100 ? " " + terbilang(n - 100) : "");
+      if (n < 1000) return terbilang(Math.floor(n / 100)) + " ratus" + (n % 100 ? " " + terbilang(n % 100) : "");
+      if (n < 2000) return "seribu" + (n > 1000 ? " " + terbilang(n - 1000) : "");
+      if (n < 1e6) return terbilang(Math.floor(n / 1000)) + " ribu" + (n % 1000 ? " " + terbilang(n % 1000) : "");
+      return terbilang(Math.floor(n / 1e6)) + " juta" + (n % 1e6 ? " " + terbilang(n % 1e6) : "");
+    }
+
     function speakPaymentAnnouncement(namaSantri, nominalBayar, statusLunas) {
       if (isSoundMuted) return;
       try {
         if (!("speechSynthesis" in window)) return;
-        window.speechSynthesis.cancel();
-        const nomNum = Number(nominalBayar || 0);
-        let nominalSpoken = "nol rupiah";
-        if (nomNum > 0) {
-          if (nomNum % 1000 === 0) {
-            nominalSpoken = `${nomNum / 1000} ribu`;
-          } else {
-            nominalSpoken = `${nomNum.toLocaleString("id-ID")} rupiah`;
+        const synth = window.speechSynthesis;
+        const nom = Number(nominalBayar || 0);
+        // Nama huruf kecil agar tidak dieja per huruf; angka diubah jadi kata
+        const phrase = `${String(namaSantri || "").toLowerCase()}, membayar ${nom > 0 ? terbilang(nom) : "nol"} rupiah, ${statusLunas ? "lunas" : "belum lunas"}`;
+        let done = false;
+        const go = () => {
+          if (done) return;
+          done = true;
+          const voices = synth.getVoices();
+          const v = voices.find((x) => /^id([-_]ID)?$/i.test(x.lang)) || voices.find((x) => String(x.lang).toLowerCase().startsWith("id")) || voices.find((x) => /indonesia/i.test(x.name));
+          if (!v && voices.length && !sessionStorage.getItem("noIdVoiceWarned")) {
+            sessionStorage.setItem("noIdVoiceWarned", "1");
+            showAlert("Perangkat ini belum punya suara Bahasa Indonesia, jadi suara terdengar seperti bahasa Inggris. Pasang suara Indonesia di pengaturan Text-to-speech HP/komputer.", true);
           }
-        }
-        const statusSpoken = statusLunas ? "lunas" : "belum lunas";
-        const phrase = `${namaSantri} bayar ${nominalSpoken} ${statusSpoken}`;
-        const cleanName = String(namaSantri || "").replace(/\s+/g, " ").trim();
-        const cleanPhrase = `${cleanName} bayar ${nominalSpoken} ${statusSpoken}`;
-        const utter = new SpeechSynthesisUtterance(cleanPhrase);
-        utter.lang = "id-ID";
-        utter.rate = 1.0;
-        utter.pitch = 1.0;
-        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-        const idVoice = voices.find(v => /id[-_]?ID/i.test(v.lang || "")) || voices.find(v => /indonesian/i.test(v.name || ""));
-        if (idVoice) utter.voice = idVoice;
-        window.speechSynthesis.speak(utter);
+          const utter = new SpeechSynthesisUtterance(phrase);
+          utter.lang = "id-ID";
+          if (v) utter.voice = v;
+          utter.rate = 0.85;
+          utter.pitch = 1.0;
+          synth.cancel();
+          setTimeout(() => synth.speak(utter), 80);
+        };
+        if (synth.getVoices().length) go();
+        else { synth.onvoiceschanged = () => { synth.onvoiceschanged = null; go(); }; setTimeout(go, 500); }
       } catch (_) {}
     }
 
@@ -3101,7 +3146,7 @@
         loadCatatan().then(() => { mountCatatan(box, sid); if (dxPeriod) renderDashboardExtras(dxPeriod.tahun, dxPeriod.bulan); });
       }
       const list = catatanMap[sid] || [];
-      const items = list.map((c) => `<div class="dx-row"><div class="dx-name" style="white-space:normal;">${escHtml(c.teks)}<div class="dx-sub">${escHtml(c.oleh || "-")} • ${new Date(c.ts || 0).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}</div></div><button type="button" class="dx-note-btn" data-del="${c.id}">🗑</button></div>`).join("");
+      const items = list.map((c) => `<div class="dx-row"><div class="dx-name" style="white-space:normal;">${escHtml(c.teks)}<div class="dx-sub">${escHtml(c.oleh || "-")} • ${new Date(c.ts || 0).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}</div></div><button type="button" class="dx-del-btn" data-del="${c.id}">Hapus</button></div>`).join("");
       box.innerHTML = (catatanOk ? "" : '<div class="dx-empty" style="color:#b91c1c;">Catatan belum bisa dimuat. Periksa aturan Firestore untuk koleksi catatan_santri.</div>') +
         (items || '<div class="dx-empty">Belum ada catatan</div>') +
         '<textarea class="dx-ta" maxlength="300" placeholder="Contoh: wali janji bayar tanggal 25"></textarea><button type="button" class="dx-wa" data-save style="border:none;cursor:pointer;">Simpan catatan</button>';
@@ -3262,7 +3307,7 @@
         .slice(0, 5);
       const medal = ["🥇", "🥈", "🥉", "4", "5"];
       document.getElementById("dx-rank-list").innerHTML = ranked.length
-        ? ranked.map((r, i) => `<div class="dx-row"><div class="dx-rank-no">${medal[i]}</div><div class="dx-name">${esc(r.s.nama)}<div class="dx-sub">${esc(normalizeKelas(r.s.kelas))}</div></div><div class="dx-amt" style="color:#b45309;">${r.n}/6 bulan</div></div>`).join("")
+        ? ranked.map((r, i) => `<div class="dx-row dx-rank-row" style="--i:${i}"><div class="dx-rank-no">${medal[i]}</div><div class="dx-name">${esc(r.s.nama)}<div class="dx-sub">${esc(normalizeKelas(r.s.kelas))}</div></div><div class="dx-amt" style="color:#b45309;">${r.n}/6 bulan</div></div>`).join("")
         : `<div class="dx-empty">Belum ada data pembayaran</div>`;
     }
 
@@ -4054,17 +4099,18 @@
               || String(202600 + santriList.length + count + 1);
             const jkRaw = String(r["L/P"] || r["JK"] || "L").trim().toUpperCase().startsWith("P") ? "P" : "L";
             const tglRaw = normalizeExcelDate(r["TGL LAHIR"] ?? r["Tgl Lahir"] ?? "");
-            const kelasRaw = normalizeKelas(r["KELAS / JILID"] || r["Kelas / Jilid"] || "Al-Qur'an");
-            const jenisRaw = normalizeJenisBiaya(r["JENIS BIAYA"] || r["Jenis Biaya"] || "Normal");
+            const kelasRaw = normalizeKelas(r["KELAS / JILID"] || r["Kelas / Jilid"] || (santriList.find((x) => String(x.nis) === nisRaw) || {}).kelas || "Al-Qur'an");
+            const existing = santriList.find((x) => String(x.nis) === nisRaw);
+            const jenisCell = String(r["JENIS BIAYA"] ?? r["Jenis Biaya"] ?? "").trim();
+            const jenisRaw = jenisCell ? normalizeJenisBiaya(jenisCell) : (existing ? normalizeJenisBiaya(existing.jenisBiaya) : "Normal");
             const nomRaw = r["NOMINAL BIAYA"] ?? r["Nominal Biaya"] ?? "";
             const tarifKhusus = jenisRaw === "Gratis"
               ? 0
-              : (nomRaw !== "" ? Math.max(Number(nomRaw) || 0, 0) : getTarifKelasDasar(kelasRaw));
+              : (nomRaw !== "" ? Math.max(Number(nomRaw) || 0, 0) : (jenisRaw === "Keringanan" && existing?.tarifKhusus ? Number(existing.tarifKhusus) : getTarifKelasDasar(kelasRaw)));
             const tarifEfektif = jenisRaw === "Gratis" ? 0 : (jenisRaw === "Keringanan" ? tarifKhusus : getTarifKelasDasar(kelasRaw));
             const alamatRaw = String(r["ALAMAT LENGKAP"] || r["Alamat"] || "").trim().toUpperCase();
             const waRaw = String(r["NO WA"] || r["No WA"] || r["NO HP"] || r["noWa"] || "").trim();
 
-            const existing = santriList.find((s) => String(s.nis) === nisRaw);
             const docId = existing ? existing.id : "santri_" + nisRaw.replace(/[^a-zA-Z0-9]/g, "");
             const token = existing?.waliToken || generateToken();
 
