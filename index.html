@@ -7,12 +7,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="document.write('<script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js&quot;><\/script>')"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" onerror="document.write('<script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js&quot;><\/script>')"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" onerror="document.write('<script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js&quot;><\/script>')"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" onerror="document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js&quot;><\/script>')"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" onerror="document.write('<script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js&quot;><\/script>')"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" onerror="document.write('<script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js&quot;><\/script>')"></script>
   <style>
     :root {
       --primary: #14532d;
@@ -1303,7 +1303,7 @@
 <body>
 
 <template id="tpl-logo">
-  <img src="logo-tpq.jpg" alt="Logo TPQ AL-HASANI" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />
+  <img src="logo-tpq.jpg" alt="Logo TPQ AL-HASANI" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" onerror="this.onerror=null;this.outerHTML='<span style=&quot;display:flex;width:100%;height:100%;align-items:center;justify-content:center;background:#14532d;color:#fff;border-radius:50%;font-weight:800;font-size:.7rem&quot;>TPQ</span>'" />
 </template>
 
   <div id="staff-header" class="topbar-wrap hidden">
@@ -2199,6 +2199,11 @@
       return "Jilid";
     }
 
+    function tagihanRec(rec, def) {
+      const t = Number(rec?.tagihan);
+      return t > 0 ? t : def;
+    }
+
     function normalizeJenisBiaya(val) {
       const low = String(val || "Normal").trim().toLowerCase();
       if (low === "gratis" || low === "free") return "Gratis";
@@ -2407,6 +2412,7 @@
         monthKey: getMonthKeyFromIso(nowIso),
         action: actionType,
         actor: actorName,
+        actorUid: auth.currentUser?.uid || "",
         santriId: santriObj?.id || "",
         santriNis: santriObj?.nis || "-",
         santriNama: santriObj?.nama || "-",
@@ -2418,7 +2424,12 @@
       renderActivityLogsTable();
       try {
         await addDoc(collection(db, "activity_logs"), entry);
-      } catch (_) {}
+      } catch (err) {
+        if (!window.__logFailWarned) {
+          window.__logFailWarned = true;
+          showAlert("Pembayaran tersimpan, tetapi log aktivitas gagal dikirim ke server (hanya tersimpan di perangkat ini). Periksa aturan Firestore koleksi activity_logs.", true);
+        }
+      }
     }
 
     function getEffectiveLastBackupIso() {
@@ -2605,7 +2616,7 @@
             const bulanNum = idx + 1;
             const rec = semuaBayar.find((b) => Number(b.tahun) === Number(tahun) && Number(b.bulan) === bulanNum);
             const isGratis = jenisBiaya === "Gratis";
-            const tagihan = isGratis ? 0 : (rec ? Number(rec.tagihan ?? tarifSantri) : tarifSantri);
+            const tagihan = isGratis ? 0 : (rec ? tagihanRec(rec, tarifSantri) : tarifSantri);
             const nominal = rec ? getRecordPaidTotal(rec) : 0;
 
             let status = "Belum Bayar";
@@ -2985,10 +2996,10 @@
         const isGratis = jenisBiaya === "Gratis";
         const tarifDefault = getSantriTagihan({ ...s, kelas: kelasNorm, jenisBiaya });
         const rec = bayarList.find((b) => b.santriId === s.id && Number(b.tahun) === tahun && Number(b.bulan) === bulan);
-        const tagihan = isGratis ? 0 : (rec ? Number(rec.tagihan ?? tarifDefault) : tarifDefault);
+        const tagihan = isGratis ? 0 : (rec ? tagihanRec(rec, tarifDefault) : tarifDefault);
         const nominal = rec ? getRecordPaidTotal(rec) : 0;
 
-        if (isGratis || (rec && nominal >= tagihan)) {
+        if (isGratis || (rec && nominal >= tagihan && tagihan > 0)) {
           cntLunas++;
         } else if (rec && nominal > 0) {
           cntKurang++;
@@ -3016,9 +3027,9 @@
           const isGratis = jenisBiaya === "Gratis";
           const tarifDefault = getSantriTagihan({ ...s, jenisBiaya });
           const rec = bayarList.find((b) => b.santriId === s.id && Number(b.tahun) === tahun && Number(b.bulan) === bulan);
-          const tagihan = isGratis ? 0 : (rec ? Number(rec.tagihan ?? tarifDefault) : tarifDefault);
+          const tagihan = isGratis ? 0 : (rec ? tagihanRec(rec, tarifDefault) : tarifDefault);
           const nominal = rec ? getRecordPaidTotal(rec) : 0;
-          if (isGratis || (rec && nominal >= tagihan)) {
+          if (isGratis || (rec && nominal >= tagihan && tagihan > 0)) {
             kL++;
           } else if (rec && nominal > 0) {
             kK++;
@@ -3056,7 +3067,7 @@
           const isGratis = jenisBiaya === "Gratis";
           const tarifDefault = getSantriTagihan({ ...s, jenisBiaya });
           const rec = bayarList.find((x) => x.santriId === s.id && Number(x.tahun) === th && Number(x.bulan) === bl);
-          const tag = isGratis ? 0 : (rec ? Number(rec.tagihan ?? tarifDefault) : tarifDefault);
+          const tag = isGratis ? 0 : (rec ? tagihanRec(rec, tarifDefault) : tarifDefault);
           const nom = rec ? getRecordPaidTotal(rec) : 0;
           if (isGratis || (rec && nom >= tag)) l++;
           else if (rec && nom > 0) k++;
@@ -3214,6 +3225,13 @@
     }
 
     function renderDashboardExtras(tahun, bulan) {
+      if (!window.__libChecked) {
+        window.__libChecked = true;
+        setTimeout(() => {
+          const miss = [["jspdf", "PDF"], ["XLSX", "Excel"], ["html2canvas", "kartu/struk"], ["JsBarcode", "barcode"], ["QRCode", "QR"], ["Html5Qrcode", "kamera scan"]].filter(([k]) => !window[k]).map(([, n]) => n);
+          if (miss.length) showAlert("Sebagian pustaka gagal dimuat (" + miss.join(", ") + "). Periksa koneksi internet lalu muat ulang halaman.", true);
+        }, 3000);
+      }
       if (!catatanLoaded && currentRole) { catatanLoaded = true; loadCatatan().then(() => renderDashboardExtras(tahun, bulan)); }
       const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const statusOf = (s, th, bl) => {
@@ -3221,9 +3239,9 @@
         if (jenis === "Gratis") return { st: "gratis", tagihan: 0, nominal: 0, kurang: 0 };
         const def = getSantriTagihan({ ...s, kelas: normalizeKelas(s.kelas), jenisBiaya: jenis });
         const rec = bayarList.find((b) => b.santriId === s.id && Number(b.tahun) === th && Number(b.bulan) === bl);
-        const tagihan = rec ? Number(rec.tagihan ?? def) : def;
+        const tagihan = rec ? tagihanRec(rec, def) : def;
         const nominal = rec ? getRecordPaidTotal(rec) : 0;
-        if (rec && nominal >= tagihan) return { st: "lunas", tagihan, nominal, kurang: 0 };
+        if (rec && nominal >= tagihan && tagihan > 0) return { st: "lunas", tagihan, nominal, kurang: 0 };
         return { st: nominal > 0 ? "kurang" : "belum", tagihan, nominal, kurang: Math.max(tagihan - nominal, 0) };
       };
 
@@ -4175,10 +4193,10 @@
           const kelasNorm = normalizeKelas(s.kelas);
           const jenisBiaya = normalizeJenisBiaya(s.jenisBiaya);
           const rec = bayarList.find((b) => b.santriId === s.id && Number(b.tahun) === tahun && Number(b.bulan) === bulan);
-          const tagihan = jenisBiaya === "Gratis" ? 0 : (rec ? Number(rec.tagihan ?? getSantriTagihan(s)) : getSantriTagihan(s));
+          const tagihan = jenisBiaya === "Gratis" ? 0 : (rec ? tagihanRec(rec, getSantriTagihan(s)) : getSantriTagihan(s));
           const nominal = rec ? getRecordPaidTotal(rec) : 0;
           const isGratis = jenisBiaya === "Gratis";
-          const status = (isGratis || (rec && nominal >= tagihan))
+          const status = (isGratis || (rec && nominal >= tagihan && tagihan > 0))
             ? "Lunas"
             : rec && nominal > 0
               ? "Belum Lunas"
@@ -4234,9 +4252,9 @@
         const tahun = Number(document.getElementById("ps-tahun").value);
         const rows = BULAN_LIST.map((bName, idx) => {
           const rec = bayarList.find((b) => b.santriId === s.id && Number(b.tahun) === tahun && Number(b.bulan) === idx + 1);
-          const tagihan = jenisBiaya === "Gratis" ? 0 : (rec ? Number(rec.tagihan ?? getSantriTagihan(s)) : getSantriTagihan(s));
+          const tagihan = jenisBiaya === "Gratis" ? 0 : (rec ? tagihanRec(rec, getSantriTagihan(s)) : getSantriTagihan(s));
           const nominal = rec ? getRecordPaidTotal(rec) : 0;
-          const status = (jenisBiaya === "Gratis" || (rec && nominal >= tagihan))
+          const status = (jenisBiaya === "Gratis" || (rec && nominal >= tagihan && tagihan > 0))
             ? "Lunas"
             : rec && nominal > 0
               ? "Belum Lunas"
@@ -4986,11 +5004,11 @@
         const isGratis = jenisBiaya === "Gratis";
         const tarifDefault = getSantriTagihan({ ...s, kelas: kelasNorm, jenisBiaya });
         const rec = bayarList.find((b) => b.santriId === s.id && Number(b.tahun) === tahun && Number(b.bulan) === bulan);
-        const tagihan = isGratis ? 0 : (rec ? Number(rec.tagihan ?? tarifDefault) : tarifDefault);
+        const tagihan = isGratis ? 0 : (rec ? tagihanRec(rec, tarifDefault) : tarifDefault);
         const nominal = rec ? getRecordPaidTotal(rec) : 0;
 
         let statusCode = "belum";
-        if (isGratis || (rec && nominal >= tagihan)) {
+        if (isGratis || (rec && nominal >= tagihan && tagihan > 0)) {
           statusCode = "lunas";
           cntLunas++;
         } else if (rec && nominal > 0) {
@@ -5021,9 +5039,9 @@
           const isGratis = jenisBiaya === "Gratis";
           const tarifDefault = getSantriTagihan({ ...s, jenisBiaya });
           const rec = bayarList.find((b) => b.santriId === s.id && Number(b.tahun) === tahun && Number(b.bulan) === bulan);
-          const tagihan = isGratis ? 0 : (rec ? Number(rec.tagihan ?? tarifDefault) : tarifDefault);
+          const tagihan = isGratis ? 0 : (rec ? tagihanRec(rec, tarifDefault) : tarifDefault);
           const nominal = rec ? getRecordPaidTotal(rec) : 0;
-          if (isGratis || (rec && nominal >= tagihan)) {
+          if (isGratis || (rec && nominal >= tagihan && tagihan > 0)) {
             kL++;
           } else if (rec && nominal > 0) {
             kK++;
@@ -5128,7 +5146,7 @@
           const isGratis = jenisBiaya === "Gratis";
           const tarifDefault = getSantriTagihan({ ...s, jenisBiaya });
           const rec = bayarList.find((x) => x.santriId === s.id && Number(x.tahun) === tahun && Number(x.bulan) === bulan);
-          const tag = isGratis ? 0 : (rec ? Number(rec.tagihan ?? tarifDefault) : tarifDefault);
+          const tag = isGratis ? 0 : (rec ? tagihanRec(rec, tarifDefault) : tarifDefault);
           const nom = rec ? getRecordPaidTotal(rec) : 0;
           if (isGratis || (rec && nom >= tag)) l++;
           else if (rec && nom > 0) k++;
@@ -5202,11 +5220,13 @@
       document.getElementById("ps-tahun-lbl").textContent = tahun;
 
       let lunas = 0, kurang = 0, belum = 0, totalBayar = 0;
+      const _n = new Date();
+      const _ymNow = _n.getFullYear() * 100 + _n.getMonth() + 1;
 
       const rows = BULAN_LIST.map((bName, idx) => {
         const bulanNum = idx + 1;
         const rec = bayarList.find((b) => b.santriId === s.id && Number(b.tahun) === tahun && Number(b.bulan) === bulanNum);
-        const tagihan = jenisBiaya === "Gratis" ? 0 : (rec ? Number(rec.tagihan ?? tarifDefault) : tarifDefault);
+        const tagihan = jenisBiaya === "Gratis" ? 0 : (rec ? tagihanRec(rec, tarifDefault) : tarifDefault);
         const nominal = rec ? getRecordPaidTotal(rec) : 0;
 
         let badge = `<span class="badge badge-belum-bayar">Belum Bayar</span>`;
@@ -5218,6 +5238,8 @@
           badge = `<span class="badge badge-belum-lunas">Belum Lunas</span>`;
           kurang++;
           aksiBtn = `<button type="button" class="btn btn-primary btn-sm" data-catat-bulan="${bulanNum}">Cicil</button>`;
+        } else if (tahun * 100 + bulanNum > _ymNow) {
+          badge = `<span class="badge" style="background:#e5e7eb;color:#4b5563;">Belum berjalan</span>`;
         } else {
           belum++;
         }
