@@ -636,8 +636,9 @@
       overflow: hidden;
     }
 
-    .sc-watermark { position:absolute; left:calc(64.7% - 34px); top:calc(50% - 60px); height:120px; width:auto; opacity:0.13; pointer-events:none; z-index:0; }
+    .sc-watermark { position:absolute; left:64.7%; margin-left:-34px; top:50%; margin-top:-60px; height:120px; width:auto; opacity:0.13; pointer-events:none; z-index:0; }
     .sc-header { padding-left:24px; }
+    .sc-logo { flex: 0 0 36px; }
     .sc-logo-santri { margin-left:auto; height:34px; width:auto; flex-shrink:0; }
 
     .sc-left {
@@ -1176,6 +1177,13 @@
     .dx-rank-row:first-child { animation:dxRankIn .55s ease both, dxGlow 2.4s ease-in-out 1s infinite; }
     .dx-rank-row .dx-rank-no { display:inline-block; animation:dxMedal 2.2s ease-in-out infinite; animation-delay:calc(var(--i) * 250ms); }
     .dx-trophy { display:inline-block; animation:dxShake 3.5s ease-in-out infinite; }
+    @keyframes dxCoin { 0%,100% { transform:translateY(0) rotateY(0); } 50% { transform:translateY(-4px) rotateY(180deg); } }
+    @keyframes dxFlash { 0% { background:rgba(34,197,94,.35); } 100% { background:transparent; } }
+    @keyframes dxInR { from { opacity:0; transform:translateX(24px); } to { opacity:1; transform:none; } }
+    .dx-today-row { animation:dxInR .5s ease both; animation-delay:calc(var(--i) * 100ms); border-radius:8px; }
+    .dx-today-row:first-child { animation:dxInR .5s ease both, dxFlash 1.6s ease-out .5s 2; }
+    .dx-coin { display:inline-block; animation:dxCoin 2.6s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .dx-today-row, .dx-coin { animation:none !important; } }
     .dx-del-btn { background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:8px; padding:7px 14px; font-size:.82rem; font-weight:700; cursor:pointer; white-space:nowrap; }
     .dx-del-btn:hover { background:#fecaca; }
     @media (prefers-reduced-motion: reduce) { .dx-rank-row, .dx-rank-row .dx-rank-no, .dx-trophy { animation:none !important; } }
@@ -1297,6 +1305,14 @@
       }
       .sc-barcode-frame svg { width: 100% !important; height: 100% !important; }
       .sc-footer { height: 5.2mm; box-sizing: border-box; padding: 0 2mm; display: flex; align-items: center; justify-content: center; font-size: 5.3pt; white-space: nowrap; }
+    }
+    /* Rapikan kartu: posisi logo & isi sama di layar, cetak, dan PDF */
+    @media print {
+      .sc-header { padding-left: 6.3mm; padding-right: 4mm; }
+      .sc-logo { flex: 0 0 7.4mm; }
+      .sc-logo-santri { height: 8.2mm; }
+      .sc-watermark { height: 30mm; left: 64.7%; margin-left: -8.4mm; top: 50%; margin-top: -15mm; }
+      .sc-right > div:first-child { min-height: 11.5mm; }
     }
   </style>
 </head>
@@ -1565,12 +1581,12 @@
 
       <div class="dx-two">
         <div class="card">
-          <div class="dx-head"><div class="card-title" style="margin-bottom:0;">💵 Pembayaran Hari Ini</div><span id="dx-today-total" style="font-weight:800;color:#166534;"></span></div>
+          <div class="dx-head"><div class="card-title" style="margin-bottom:0;"><span class="dx-coin">💵</span> Pembayaran Hari Ini</div><span id="dx-today-total" style="font-weight:800;color:#166534;"></span></div>
           <div id="dx-today-list"></div>
         </div>
         <div class="card" style="background:linear-gradient(180deg,#fffbeb,#fff);">
-          <div class="card-title"><span class="dx-trophy">🏆</span> Papan Peringkat Tepat Waktu</div>
-          <div style="font-size:.76rem;color:var(--muted);margin:-6px 0 8px;">Jumlah bulan lunas dalam 6 bulan terakhir</div>
+          <div class="card-title"><span class="dx-trophy">🏆</span> Papan Peringkat Bayar Tercepat</div>
+          <div style="font-size:.76rem;color:var(--muted);margin:-6px 0 8px;">Poin kecepatan lunas, 6 bulan terakhir (lunas tgl 1-5 = 10 poin, tgl 6-10 = 8 poin)</div>
           <div id="dx-rank-list"></div>
         </div>
       </div>
@@ -3224,6 +3240,19 @@
       pdf.save(`Laporan-Syahriah-${BULAN_LIST[bulan - 1]}-${tahun}.pdf`);
     }
 
+    function dxCountUp(el, target) {
+      cancelAnimationFrame(el._raf);
+      if (!target) { el.textContent = ""; return; }
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = rupiah(target); return; }
+      const t0 = performance.now();
+      const step = (t) => {
+        const k = Math.min((t - t0) / 800, 1);
+        el.textContent = rupiah(Math.round(target * (1 - Math.pow(1 - k, 3))));
+        if (k < 1) el._raf = requestAnimationFrame(step);
+      };
+      el._raf = requestAnimationFrame(step);
+    }
+
     function renderDashboardExtras(tahun, bulan) {
       if (!window.__libChecked) {
         window.__libChecked = true;
@@ -3308,24 +3337,46 @@
         });
       });
       items.sort((a, b) => b.d - a.d);
-      document.getElementById("dx-today-total").textContent = items.length ? rupiah(items.reduce((a, b) => a + b.nominal, 0)) : "";
+      dxCountUp(document.getElementById("dx-today-total"), items.reduce((a, b) => a + b.nominal, 0));
       document.getElementById("dx-today-list").innerHTML = items.length
-        ? items.slice(0, 8).map((x) => `<div class="dx-row"><div class="dx-name">${esc(x.nama)}<div class="dx-sub">Syahriah ${x.periode} • ${x.d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</div></div><div class="dx-amt" style="color:#166534;">${rupiah(x.nominal)}</div></div>`).join("") +
+        ? items.slice(0, 8).map((x, i) => `<div class="dx-row dx-today-row" style="--i:${i}"><div class="dx-name">${esc(x.nama)}<div class="dx-sub">Syahriah ${x.periode} • ${x.d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</div></div><div class="dx-amt" style="color:#166534;">${rupiah(x.nominal)}</div></div>`).join("") +
           (items.length > 8 ? `<div class="dx-sub" style="text-align:center;padding-top:6px;">+${items.length - 8} pembayaran lainnya</div>` : "")
         : `<div class="dx-empty">Belum ada pembayaran hari ini</div>`;
 
-      // 3) Papan peringkat: bulan lunas terbanyak dalam 6 bulan terakhir (santri gratis tidak dihitung)
+      // 3) Papan peringkat bayar tercepat: poin dari kecepatan lunas dalam 6 bulan terakhir
       const months = [];
       for (let i = 0; i < 6; i++) { const d = new Date(tahun, bulan - 1 - i, 1); months.push({ th: d.getFullYear(), bl: d.getMonth() + 1 }); }
-      const ranked = santriList
-        .filter((s) => normalizeJenisBiaya(s.jenisBiaya) !== "Gratis")
-        .map((s) => ({ s, n: months.filter((m) => statusOf(s, m.th, m.bl).st === "lunas").length }))
-        .filter((r) => r.n > 0)
-        .sort((a, b) => b.n - a.n || String(a.s.nama).localeCompare(String(b.s.nama)))
+      const lunasDate = (rec, tag) => {
+        const list = (Array.isArray(rec.cicilan) && rec.cicilan.length ? rec.cicilan : [{ nominal: rec.nominal, tanggal: rec.tanggalBayar }])
+          .filter((c) => c.tanggal && !isNaN(new Date(c.tanggal))).sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal));
+        let acc = 0;
+        for (const c of list) { acc += Number(c.nominal || 0); if (acc >= tag) return new Date(c.tanggal); }
+        return null;
+      };
+      const stats = {};
+      santriList.filter((s) => normalizeJenisBiaya(s.jenisBiaya) !== "Gratis").forEach((s) => {
+        months.forEach((mo) => {
+          const r = statusOf(s, mo.th, mo.bl);
+          if (r.st !== "lunas") return;
+          const rec = bayarList.find((b) => b.santriId === s.id && Number(b.tahun) === mo.th && Number(b.bulan) === mo.bl);
+          const d = rec ? lunasDate(rec, r.tagihan) : null;
+          let pts = 5, day = null;
+          if (d) {
+            const diff = Math.floor((d - new Date(mo.th, mo.bl - 1, 1)) / 86400000);
+            day = Math.max(diff + 1, 1);
+            pts = diff < 5 ? 10 : diff < 10 ? 8 : diff < 31 ? 5 : 2;
+          }
+          const st = (stats[s.id] = stats[s.id] || { s, pts: 0, n: 0, days: [] });
+          st.pts += pts; st.n++; if (day) st.days.push(day);
+        });
+      });
+      const avg = (a) => (a.days.length ? a.days.reduce((x, y) => x + y, 0) / a.days.length : 99);
+      const ranked = Object.values(stats)
+        .sort((a, b) => b.pts - a.pts || avg(a) - avg(b) || b.n - a.n || String(a.s.nama).localeCompare(String(b.s.nama)))
         .slice(0, 5);
       const medal = ["🥇", "🥈", "🥉", "4", "5"];
       document.getElementById("dx-rank-list").innerHTML = ranked.length
-        ? ranked.map((r, i) => `<div class="dx-row dx-rank-row" style="--i:${i}"><div class="dx-rank-no">${medal[i]}</div><div class="dx-name">${esc(r.s.nama)}<div class="dx-sub">${esc(normalizeKelas(r.s.kelas))}</div></div><div class="dx-amt" style="color:#b45309;">${r.n}/6 bulan</div></div>`).join("")
+        ? ranked.map((r, i) => `<div class="dx-row dx-rank-row" style="--i:${i}"><div class="dx-rank-no">${medal[i]}</div><div class="dx-name">${esc(r.s.nama)}<div class="dx-sub">${esc(normalizeKelas(r.s.kelas))} • ${r.n}/6 bulan lunas${r.days.length ? ` • ⚡ rata-rata tgl ${Math.round(avg(r))}` : ""}</div></div><div class="dx-amt" style="color:#b45309;">${r.pts} poin</div></div>`).join("")
         : `<div class="dx-empty">Belum ada data pembayaran</div>`;
     }
 
