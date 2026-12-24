@@ -3951,6 +3951,11 @@
         const countMonths = Number(document.getElementById("mb-jumlah-bulan").value || 1);
         const cicilanBaru = Math.max(Number(document.getElementById("mb-nominal").value || 0), 0);
         const tagihan = Math.max(Number(document.getElementById("mb-tagihan").value || 0), 0);
+        if (cicilanBaru <= 0 && normalizeJenisBiaya(s.jenisBiaya) !== "Gratis") {
+          playScanSound("err");
+          showAlert("Nominal yang dibayarkan harus lebih dari Rp 0. Isi nominalnya lalu simpan lagi.", true);
+          return;
+        }
         const waktuVal = document.getElementById("mb-waktu").value;
         const isoWaktu = waktuVal ? new Date(waktuVal).toISOString() : new Date().toISOString();
         const kelasNorm = normalizeKelas(s.kelas);
