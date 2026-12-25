@@ -1671,6 +1671,7 @@
         </p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <button type="button" id="btn-dl-template" class="btn btn-slate">Unduh template Excel</button>
+          <button type="button" id="btn-export-santri" class="btn btn-slate">Unduh data santri (Excel)</button>
           <label class="btn btn-primary" style="margin:0;cursor:pointer;">
             Pilih file Excel untuk diimport
             <input type="file" id="file-import-excel" accept=".xlsx,.xls,.csv" class="hidden" />
@@ -4187,6 +4188,37 @@
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), "Template Santri");
         XLSX.writeFile(wb, "Template-Import-Santri-TPQ-AL-HASANI.xlsx");
+      });
+
+      document.getElementById("btn-export-santri").addEventListener("click", () => {
+        if (!window.XLSX) { showAlert("Pustaka Excel belum siap, coba lagi sebentar.", true); return; }
+        if (!santriList.length) { showAlert("Belum ada data santri untuk diunduh.", true); return; }
+        const rows = [...santriList]
+          .sort((a, b) => String(a.nis).localeCompare(String(b.nis), undefined, { numeric: true }))
+          .map((s, i) => {
+            const jenis = normalizeJenisBiaya(s.jenisBiaya);
+            const kelas = normalizeKelas(s.kelas);
+            return {
+              "NO": i + 1,
+              "ID SANTRI": String(s.nis ?? ""),
+              "NAMA LENGKAP": s.nama || "",
+              "L/P": s.jk || "",
+              "TGL LAHIR": s.tglLahir || "",
+              "KELAS / JILID": kelas,
+              "JENIS BIAYA": jenis,
+              "NOMINAL BIAYA": jenis === "Gratis" ? 0 : getSantriTagihan({ ...s, kelas, jenisBiaya: jenis }),
+              "ALAMAT LENGKAP": s.alamat || "",
+              "NO WA": String(s.noWa ?? "")
+            };
+          });
+        const ws = XLSX.utils.json_to_sheet(rows);
+        ws["!cols"] = [{ wch: 5 }, { wch: 12 }, { wch: 32 }, { wch: 5 }, { wch: 12 }, { wch: 14 }, { wch: 13 }, { wch: 14 }, { wch: 28 }, { wch: 16 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Data Santri");
+        const t = new Date();
+        const tgl = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+        XLSX.writeFile(wb, `Data-Santri-TPQ-AL-HASANI-${tgl}.xlsx`);
+        showAlert(`Berhasil mengunduh ${rows.length} data santri.`);
       });
 
       document.getElementById("file-import-excel").addEventListener("change", async (e) => {
