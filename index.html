@@ -1195,6 +1195,12 @@
     .dx-today-row:first-child { animation:dxInR .5s ease both, dxFlash 1.6s ease-out .5s 2; }
     .dx-coin { display:inline-block; animation:dxCoin 2.6s ease-in-out infinite; }
     @media (prefers-reduced-motion: reduce) { .dx-today-row, .dx-coin { animation:none !important; } }
+    .ifq-q { min-width:64px; height:54px; font-size:1.15rem; font-weight:800; border-radius:12px; border:2px solid #86efac; background:#f0fdf4; color:#14532d; cursor:pointer; }
+    .ifq-q:active { transform:scale(.96); background:#bbf7d0; }
+    .ifq-nominal { font-size:1.8rem; font-weight:800; text-align:center; height:64px; }
+    .ifq-preview { font-size:1.15rem; font-weight:800; color:#166534; min-height:1.6em; text-align:center; margin:6px 0; }
+    .ifq-scroll { overflow-x:auto; }
+    .ifq-scroll table { min-width:900px; }
     .dx-del-btn { background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:8px; padding:7px 14px; font-size:.82rem; font-weight:700; cursor:pointer; white-space:nowrap; }
     .dx-del-btn:hover { background:#fecaca; }
     @media (prefers-reduced-motion: reduce) { .dx-rank-row, .dx-rank-row .dx-rank-no, .dx-trophy { animation:none !important; } }
@@ -1352,6 +1358,7 @@
       <nav class="tabs">
         <button class="tab-btn active" data-tab="tab-dashboard">Dashboard</button>
         <button class="tab-btn" data-tab="tab-scan">Scan &amp; Bayar</button>
+        <button class="tab-btn" data-tab="tab-infaq">Infaq</button>
         <button class="tab-btn admin-only" data-tab="tab-santri">Santri</button>
         <button class="tab-btn" data-tab="tab-rekap">Rekap</button>
         <button class="tab-btn admin-only" data-tab="tab-persantri">Per Santri</button>
@@ -1659,6 +1666,88 @@
             <tbody id="tbody-scan-recent"></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <section id="tab-infaq" class="hidden">
+      <div class="card">
+        <div class="scan-row">
+          <div>
+            <label>Tanggal infaq</label>
+            <input type="date" id="ifq-tanggal" />
+          </div>
+          <div>
+            <label>Scan barcode / ketik ID atau nama, lalu tekan Enter</label>
+            <input type="text" id="ifq-scan" class="scan-input-big" placeholder="SCAN BARCODE INFAQ..." autocomplete="off" />
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" id="ifq-btn-camera" class="btn btn-slate" style="height:64px;padding:0 16px;">📷 Kamera HP</button>
+          </div>
+        </div>
+        <div id="ifq-matches" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"></div>
+        <div id="ifq-camera-panel" class="camera-box hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:0.82rem;font-weight:700;color:var(--primary);">Arahkan kamera ke barcode kartu santri</span>
+            <button type="button" id="ifq-btn-stop" class="btn btn-danger btn-sm">Tutup Kamera</button>
+          </div>
+          <div id="ifq-qr-box"></div>
+          <div id="ifq-camera-status" style="font-size:0.78rem;color:var(--muted);text-align:center;margin-top:6px;"></div>
+        </div>
+      </div>
+
+      <div class="card hidden" id="ifq-entry">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;">
+          <div>
+            <div id="ifq-nama" style="font-size:1.3rem;font-weight:800;"></div>
+            <div id="ifq-info" style="font-size:.85rem;color:var(--muted);"></div>
+          </div>
+          <button type="button" id="ifq-batal" class="btn btn-light btn-sm">Batal</button>
+        </div>
+        <label style="margin-top:12px;">Nominal infaq (ketik angka ribuan: 2 = Rp 2.000)</label>
+        <input type="text" id="ifq-nominal" class="ifq-nominal" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="0" />
+        <div class="ifq-preview" id="ifq-preview"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;" id="ifq-quick">
+          <button type="button" class="ifq-q" data-q="1">1</button><button type="button" class="ifq-q" data-q="2">2</button>
+          <button type="button" class="ifq-q" data-q="5">5</button><button type="button" class="ifq-q" data-q="10">10</button>
+          <button type="button" class="ifq-q" data-q="20">20</button>
+        </div>
+        <div style="font-size:.76rem;color:var(--muted);text-align:center;margin-top:6px;">Tombol angka langsung menyimpan. Atau ketik angka lalu tekan Enter.</div>
+        <button type="button" id="ifq-simpan" class="btn btn-primary" style="width:100%;margin-top:10px;">Simpan infaq</button>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+          <div class="card-title" style="margin:0;" id="ifq-hari-title">Infaq hari ini</div>
+          <div id="ifq-hari-total" style="font-weight:800;color:#166534;font-size:1.05rem;"></div>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Jam</th><th>Nama</th><th>Nominal</th><th></th></tr></thead><tbody id="ifq-hari-body"></tbody></table></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
+          <div><label>Tahun rekap</label><select id="ifq-tahun"></select></div>
+          <button type="button" id="ifq-reload" class="btn btn-light btn-sm">Muat ulang</button>
+          <button type="button" id="ifq-excel" class="btn btn-slate btn-sm">Unduh Excel</button>
+        </div>
+        <div id="ifq-ringkas" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;"></div>
+        <div class="card-title">Total per tanggal</div>
+        <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Santri</th><th>Total</th></tr></thead><tbody id="ifq-tgl-body"></tbody></table></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+          <div class="card-title" style="margin:0;">Infaq per santri (per bulan)</div>
+          <input type="text" id="ifq-cari" placeholder="Cari nama / ID" style="max-width:220px;" />
+        </div>
+        <div class="ifq-scroll"><table><thead id="ifq-santri-head"></thead><tbody id="ifq-santri-body"></tbody></table></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+          <div class="card-title" style="margin:0;">🏆 Peringkat infaq terbanyak (khusus pengurus)</div>
+          <select id="ifq-rank-bulan" style="max-width:180px;"></select>
+        </div>
+        <div id="ifq-rank"></div>
       </div>
     </section>
 
@@ -2815,6 +2904,7 @@
 
           if (!listenersAttached) {
             setupDashboardListeners();
+            setupInfaq();
             listenersAttached = true;
           }
           updateMonthlyBackupNotice();
@@ -3626,14 +3716,245 @@
       }
     }
 
+    // ===================== INFAQ =====================
+    let ifqCache = {}, ifqSelected = null, ifqScanner = null, ifqCameraWanted = false, ifqReady = false;
+    const ifqToday = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+    const ifqRp = (n) => rupiah(n);
+    const ifqParse = (raw) => { const n = Number(String(raw || "").replace(/[^0-9]/g, "")); return n > 0 && n <= 10000 ? n * 1000 : 0; };
+
+    async function ifqEnsureYear(y, force = false) {
+      if (!force && ifqCache[y]) return ifqCache[y];
+      try {
+        const snap = await getDocs(query(collection(db, "infaq"), where("tanggal", ">=", `${y}-01-01`), where("tanggal", "<=", `${y}-12-31`)));
+        ifqCache[y] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      } catch (e) {
+        ifqCache[y] = ifqCache[y] || [];
+        showAlert("Data infaq belum bisa dimuat. Periksa aturan Firestore koleksi infaq: " + e.message, true);
+      }
+      return ifqCache[y];
+    }
+
+    function ifqSpeak(nama, nominal) {
+      if (isSoundMuted || !("speechSynthesis" in window)) return;
+      try {
+        const synth = window.speechSynthesis;
+        const v = synth.getVoices().find((x) => /^id([-_]ID)?$/i.test(x.lang)) || synth.getVoices().find((x) => String(x.lang).toLowerCase().startsWith("id"));
+        const u = new SpeechSynthesisUtterance(`${String(nama).toLowerCase()}, infaq ${terbilang(nominal)} rupiah`);
+        u.lang = "id-ID"; if (v) u.voice = v; u.rate = 0.9;
+        synth.cancel(); setTimeout(() => synth.speak(u), 80);
+      } catch (_) {}
+    }
+
+    function ifqFocusScan() { setTimeout(() => document.getElementById("ifq-scan")?.focus(), 60); }
+
+    async function ifqPick(s) {
+      const tgl = document.getElementById("ifq-tanggal").value || ifqToday();
+      const list = await ifqEnsureYear(tgl.slice(0, 4));
+      const dup = list.find((x) => x.santriId === s.id && x.tanggal === tgl);
+      document.getElementById("ifq-scan").value = "";
+      document.getElementById("ifq-matches").innerHTML = "";
+      if (dup) {
+        playScanSound("err");
+        showAlert(`${s.nama} sudah infaq pada ${tgl}: ${ifqRp(dup.nominal)}. Satu santri hanya boleh sekali per hari.`, true);
+        ifqFocusScan();
+        return;
+      }
+      playScanSound("ok");
+      ifqSelected = s;
+      const tahunIni = list.filter((x) => x.santriId === s.id).reduce((a, x) => a + Number(x.nominal || 0), 0);
+      document.getElementById("ifq-nama").textContent = s.nama;
+      document.getElementById("ifq-info").textContent = `${s.nis} • ${normalizeKelas(s.kelas)} • Infaq tahun ${tgl.slice(0, 4)}: ${ifqRp(tahunIni)}`;
+      const inp = document.getElementById("ifq-nominal");
+      inp.value = ""; document.getElementById("ifq-preview").textContent = "";
+      document.getElementById("ifq-entry").classList.remove("hidden");
+      inp.focus();
+    }
+
+    function ifqHandleCode(code) {
+      const q = String(code || "").trim().toLowerCase();
+      if (!q) return;
+      const found = santriList.find((s) => String(s.nis || "").toLowerCase() === q) || santriList.find((s) => String(s.nama || "").toLowerCase().includes(q));
+      if (!found) { playScanSound("err"); showAlert("ID atau nama santri tidak ditemukan.", true); document.getElementById("ifq-scan").value = ""; ifqFocusScan(); return; }
+      ifqPick(found);
+    }
+
+    function ifqCancel() {
+      ifqSelected = null;
+      document.getElementById("ifq-entry").classList.add("hidden");
+      ifqFocusScan();
+    }
+
+    async function ifqSave(nominalOverride) {
+      const s = ifqSelected;
+      if (!s) return;
+      const nominal = nominalOverride || ifqParse(document.getElementById("ifq-nominal").value);
+      if (!nominal) { playScanSound("err"); showAlert("Isi nominal infaq dulu (angka 1 sampai 10000, dalam ribuan).", true); return; }
+      const tgl = document.getElementById("ifq-tanggal").value || ifqToday();
+      const list = await ifqEnsureYear(tgl.slice(0, 4));
+      const id = `${s.id}_${tgl}`;
+      if (list.some((x) => x.id === id)) { playScanSound("err"); showAlert(`${s.nama} sudah infaq pada ${tgl}.`, true); ifqCancel(); return; }
+      const oleh = currentUserData?.nama || currentUserData?.username || auth.currentUser?.email || "pengurus";
+      const data = { santriId: s.id, nis: s.nis || "", nama: s.nama || "", kelas: normalizeKelas(s.kelas), nominal, tanggal: tgl, ts: Date.now(), oleh, uid: auth.currentUser?.uid || "" };
+      try {
+        await setDoc(doc(db, "infaq", id), data);
+        list.push({ id, ...data });
+        playScanSound("ok"); ifqSpeak(s.nama, nominal);
+        showAlert(`Infaq ${s.nama}: ${ifqRp(nominal)} tersimpan.`);
+        ifqSelected = null;
+        document.getElementById("ifq-entry").classList.add("hidden");
+        renderInfaq();
+        if (ifqCameraWanted) ifqStartCamera(); else ifqFocusScan();
+      } catch (e) {
+        playScanSound("err");
+        showAlert("Gagal menyimpan infaq: " + e.message, true);
+      }
+    }
+
+    async function ifqDelete(id, tgl) {
+      if (!confirm("Batalkan catatan infaq ini?")) return;
+      try {
+        await deleteDoc(doc(db, "infaq", id));
+        ifqCache[tgl.slice(0, 4)] = (ifqCache[tgl.slice(0, 4)] || []).filter((x) => x.id !== id);
+        renderInfaq();
+      } catch (e) { showAlert("Tidak bisa membatalkan: " + e.message + " (petugas hanya bisa membatalkan catatannya sendiri dalam 10 menit)", true); }
+    }
+
+    async function ifqStartCamera() {
+      const panel = document.getElementById("ifq-camera-panel"), st = document.getElementById("ifq-camera-status");
+      ifqCameraWanted = true; panel.classList.remove("hidden");
+      if (typeof Html5Qrcode === "undefined") { st.textContent = "Library kamera tidak termuat. Gunakan input teks atau periksa koneksi internet."; return; }
+      if (!ifqScanner) ifqScanner = new Html5Qrcode("ifq-qr-box");
+      try {
+        if (ifqScanner.isScanning) return;
+        await ifqScanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 220, height: 220 } }, (txt) => {
+          const c = String(txt || "").trim();
+          if (!c) return;
+          ifqStopCamera(false); ifqHandleCode(c);
+        }, () => {});
+        st.textContent = "Kamera aktif. Arahkan ke barcode kartu santri.";
+      } catch (e) { st.textContent = "Kamera gagal dibuka: " + e.message; }
+    }
+
+    async function ifqStopCamera(reset = true) {
+      if (reset) ifqCameraWanted = false;
+      try { if (ifqScanner && ifqScanner.isScanning) await ifqScanner.stop(); } catch (_) {}
+      document.getElementById("ifq-camera-panel")?.classList.add("hidden");
+    }
+
+    function renderInfaq() {
+      const tgl = document.getElementById("ifq-tanggal").value || ifqToday();
+      const th = document.getElementById("ifq-tahun").value || tgl.slice(0, 4);
+      const dayList = (ifqCache[tgl.slice(0, 4)] || []).filter((x) => x.tanggal === tgl).sort((a, b) => b.ts - a.ts);
+      const hari = new Date(tgl + "T00:00:00").toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      document.getElementById("ifq-hari-title").textContent = `Infaq ${hari}`;
+      document.getElementById("ifq-hari-total").textContent = `${dayList.length} santri • ${ifqRp(dayList.reduce((a, x) => a + x.nominal, 0))}`;
+      const myUid = auth.currentUser?.uid;
+      document.getElementById("ifq-hari-body").innerHTML = dayList.length ? dayList.map((x) => {
+        const canDel = currentRole === "admin" || (x.uid === myUid && Date.now() - x.ts < 600000);
+        return `<tr><td>${new Date(x.ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</td><td>${escHtml(x.nama)}</td><td><b>${ifqRp(x.nominal)}</b></td><td>${canDel ? `<button type="button" class="dx-del-btn" data-ifq-del="${x.id}" data-ifq-tgl="${x.tanggal}">Batalkan</button>` : ""}</td></tr>`;
+      }).join("") : `<tr><td colspan="4" class="dx-empty">Belum ada infaq pada tanggal ini</td></tr>`;
+      document.querySelectorAll("[data-ifq-del]").forEach((b) => (b.onclick = () => ifqDelete(b.dataset.ifqDel, b.dataset.ifqTgl)));
+
+      const year = ifqCache[th] || [];
+      const total = year.reduce((a, x) => a + x.nominal, 0);
+      const tanggalSet = new Set(year.map((x) => x.tanggal));
+      const santriSet = new Set(year.map((x) => x.santriId));
+      document.getElementById("ifq-ringkas").innerHTML = [["Total infaq " + th, ifqRp(total)], ["Jumlah hari infaq", tanggalSet.size], ["Santri berinfaq", santriSet.size]]
+        .map(([a, b]) => `<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:10px 16px;"><div style="font-size:.75rem;color:var(--muted);">${a}</div><div style="font-weight:800;font-size:1.15rem;">${b}</div></div>`).join("");
+      const byDate = {};
+      year.forEach((x) => { const d = (byDate[x.tanggal] = byDate[x.tanggal] || { n: 0, t: 0 }); d.n++; d.t += x.nominal; });
+      document.getElementById("ifq-tgl-body").innerHTML = Object.keys(byDate).sort().reverse().map((d) =>
+        `<tr><td>${new Date(d + "T00:00:00").toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short" })}</td><td>${byDate[d].n}</td><td><b>${ifqRp(byDate[d].t)}</b></td></tr>`).join("") || `<tr><td colspan="3" class="dx-empty">Belum ada data</td></tr>`;
+
+      const per = {};
+      year.forEach((x) => { const r = (per[x.santriId] = per[x.santriId] || { m: Array(12).fill(0), t: 0 }); r.m[Number(x.tanggal.slice(5, 7)) - 1] += x.nominal; r.t += x.nominal; });
+      const q = (document.getElementById("ifq-cari").value || "").trim().toLowerCase();
+      document.getElementById("ifq-santri-head").innerHTML = `<tr><th>Nama</th>${BULAN_SHORT.map((b) => `<th>${b}</th>`).join("")}<th>Total</th></tr>`;
+      const rows = santriList.filter((s) => !q || String(s.nama).toLowerCase().includes(q) || String(s.nis).toLowerCase().includes(q))
+        .map((s) => ({ s, r: per[s.id] || { m: Array(12).fill(0), t: 0 } }))
+        .sort((a, b) => b.r.t - a.r.t || String(a.s.nama).localeCompare(String(b.s.nama)));
+      document.getElementById("ifq-santri-body").innerHTML = rows.map(({ s, r }) =>
+        `<tr><td style="white-space:nowrap;">${escHtml(s.nama)}</td>${r.m.map((v) => `<td>${v ? v.toLocaleString("id-ID") : "-"}</td>`).join("")}<td><b>${r.t ? ifqRp(r.t) : "-"}</b></td></tr>`).join("");
+
+      const rb = document.getElementById("ifq-rank-bulan");
+      if (!rb.options.length) rb.innerHTML = `<option value="0">Semua bulan</option>` + BULAN_LIST.map((b, i) => `<option value="${i + 1}">${b}</option>`).join("");
+      const bm = Number(rb.value || 0), tot = {};
+      year.filter((x) => !bm || Number(x.tanggal.slice(5, 7)) === bm).forEach((x) => { tot[x.santriId] = (tot[x.santriId] || 0) + x.nominal; });
+      const rank = Object.entries(tot).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      document.getElementById("ifq-rank").innerHTML = rank.length ? rank.map(([id, v], i) => {
+        const s = santriList.find((x) => x.id === id);
+        return `<div class="dx-row dx-rank-row" style="--i:${i}"><div class="dx-rank-no">${["🥇", "🥈", "🥉"][i] || i + 1}</div><div class="dx-name">${escHtml(s?.nama || "-")}<div class="dx-sub">${escHtml(normalizeKelas(s?.kelas))}</div></div><div class="dx-amt" style="color:#b45309;">${ifqRp(v)}</div></div>`;
+      }).join("") : `<div class="dx-empty">Belum ada data infaq</div>`;
+    }
+
+    function ifqExcel() {
+      const th = document.getElementById("ifq-tahun").value;
+      const year = ifqCache[th] || [];
+      if (!window.XLSX || !year.length) { showAlert("Belum ada data infaq untuk diunduh.", true); return; }
+      const wb = XLSX.utils.book_new();
+      const byDate = {};
+      year.forEach((x) => { const d = (byDate[x.tanggal] = byDate[x.tanggal] || { n: 0, t: 0 }); d.n++; d.t += x.nominal; });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.keys(byDate).sort().map((d) => ({ Tanggal: d, "Jumlah Santri": byDate[d].n, "Total Infaq": byDate[d].t }))), "Per Tanggal");
+      const per = {};
+      year.forEach((x) => { const r = (per[x.santriId] = per[x.santriId] || { nama: x.nama, kelas: x.kelas, m: Array(12).fill(0), t: 0 }); r.m[Number(x.tanggal.slice(5, 7)) - 1] += x.nominal; r.t += x.nominal; });
+      const rows = Object.values(per).sort((a, b) => b.t - a.t).map((r) => { const o = { Nama: r.nama, Kelas: r.kelas }; BULAN_SHORT.forEach((b, i) => (o[b] = r.m[i])); o["Total"] = r.t; return o; });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Per Santri");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.slice(0, 10).map((r, i) => ({ Peringkat: i + 1, Nama: r.Nama, Kelas: r.Kelas, Total: r.Total }))), "Peringkat");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([...year].sort((a, b) => a.tanggal.localeCompare(b.tanggal)).map((x) => ({ Tanggal: x.tanggal, Nama: x.nama, Kelas: x.kelas, Nominal: x.nominal, Dicatat: x.oleh }))), "Detail");
+      XLSX.writeFile(wb, `Infaq-TPQ-AL-HASANI-${th}.xlsx`);
+    }
+
+    async function initInfaqTab() {
+      const tg = document.getElementById("ifq-tanggal");
+      if (!tg.value) tg.value = ifqToday();
+      const sel = document.getElementById("ifq-tahun"), cy = new Date().getFullYear();
+      if (!sel.options.length) { sel.innerHTML = [cy + 1, cy, cy - 1, cy - 2].map((y) => `<option value="${y}">${y}</option>`).join(""); sel.value = String(cy); }
+      await ifqEnsureYear(tg.value.slice(0, 4)); await ifqEnsureYear(sel.value);
+      renderInfaq(); ifqFocusScan();
+    }
+
+    function setupInfaq() {
+      if (ifqReady) return;
+      ifqReady = true;
+      const scan = document.getElementById("ifq-scan"), nom = document.getElementById("ifq-nominal");
+      scan.addEventListener("input", () => {
+        const q = scan.value.trim().toLowerCase(), box = document.getElementById("ifq-matches");
+        if (!q) { box.innerHTML = ""; return; }
+        box.innerHTML = santriList.filter((s) => String(s.nis || "").toLowerCase().includes(q) || String(s.nama || "").toLowerCase().includes(q)).slice(0, 6)
+          .map((s) => `<button type="button" class="btn btn-light btn-sm" data-ifq-pick="${s.id}">${escHtml(s.nis)} - ${escHtml(s.nama)}</button>`).join("");
+        box.querySelectorAll("[data-ifq-pick]").forEach((b) => (b.onclick = () => ifqPick(santriList.find((x) => x.id === b.dataset.ifqPick))));
+      });
+      scan.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ifqHandleCode(scan.value); } });
+      nom.addEventListener("input", () => {
+        nom.value = nom.value.replace(/[^0-9]/g, "");
+        const n = ifqParse(nom.value);
+        document.getElementById("ifq-preview").textContent = n ? `= ${ifqRp(n)}` : (nom.value ? "Angka terlalu besar" : "");
+      });
+      nom.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ifqSave(); } if (e.key === "Escape") ifqCancel(); });
+      document.querySelectorAll("#ifq-quick [data-q]").forEach((b) => (b.onclick = () => ifqSave(Number(b.dataset.q) * 1000)));
+      document.getElementById("ifq-simpan").onclick = () => ifqSave();
+      document.getElementById("ifq-batal").onclick = ifqCancel;
+      document.getElementById("ifq-btn-camera").onclick = ifqStartCamera;
+      document.getElementById("ifq-btn-stop").onclick = () => ifqStopCamera();
+      document.getElementById("ifq-tanggal").addEventListener("change", async () => { await ifqEnsureYear(document.getElementById("ifq-tanggal").value.slice(0, 4)); renderInfaq(); });
+      document.getElementById("ifq-tahun").addEventListener("change", async () => { await ifqEnsureYear(document.getElementById("ifq-tahun").value); renderInfaq(); });
+      document.getElementById("ifq-reload").onclick = async () => { ifqCache = {}; await initInfaqTab(); };
+      document.getElementById("ifq-excel").onclick = ifqExcel;
+      document.getElementById("ifq-cari").addEventListener("input", renderInfaq);
+      document.getElementById("ifq-rank-bulan").addEventListener("change", renderInfaq);
+    }
+    // ===================== /INFAQ =====================
+
     function switchTab(tabId) {
       document.querySelectorAll(".tab-btn").forEach((b) => {
         b.classList.toggle("active", b.dataset.tab === tabId);
       });
-      ["tab-dashboard", "tab-scan", "tab-santri", "tab-rekap", "tab-persantri", "tab-barcode", "tab-pengaturan"].forEach((id) => {
+      ["tab-dashboard", "tab-scan", "tab-infaq", "tab-santri", "tab-rekap", "tab-persantri", "tab-barcode", "tab-pengaturan"].forEach((id) => {
         document.getElementById(id).classList.toggle("hidden", id !== tabId);
       });
       if (tabId !== "tab-scan") stopCameraScanner();
+      if (tabId !== "tab-infaq") ifqStopCamera();
+      if (tabId === "tab-infaq") initInfaqTab();
       if (tabId === "tab-dashboard") renderDashboard();
       if (tabId === "tab-scan") focusScanInputSoon();
       if (tabId === "tab-barcode") renderBarcodeCards();
